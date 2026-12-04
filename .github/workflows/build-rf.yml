@@ -4,17 +4,20 @@ on:
   push:
     paths:
       - ".github/workflows/build-rf.yml"
-      - "patch_a11y.py"
 permissions:
   contents: write
 jobs:
   build:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [a11y, hover]
     steps:
       - uses: actions/checkout@v4
       - name: Apply patch
         shell: pwsh
-        run: python patch_a11y.py
+        run: python patch_${{ matrix.variant }}.py
       - name: Build release
         shell: pwsh
         run: cargo build --release -p rf-app 2>&1 | Tee-Object build.log
@@ -24,4 +27,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           Get-ChildItem target/release/*.exe | ForEach-Object { $_.Name }
-          gh release create "rf-a11y-$env:GITHUB_RUN_NUMBER" (Get-ChildItem target/release/*.exe | ForEach-Object { $_.FullName }) --title "rustyfiles a11y build $env:GITHUB_RUN_NUMBER" --notes "untested: rows expose their path to UI Automation"
+          $v = "${{ matrix.variant }}"
+          Rename-Item target/release/rustyfiles.exe "rustyfiles-$v.exe"
+          Rename-Item target/release/directlook.exe "directlook-$v.exe"
+          gh release create "rf-$v-$env:GITHUB_RUN_NUMBER" "target/release/rustyfiles-$v.exe" "target/release/directlook-$v.exe" --title "rustyfiles $v build $env:GITHUB_RUN_NUMBER" --notes "untested build, variant $v"
