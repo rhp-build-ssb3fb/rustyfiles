@@ -1,0 +1,27 @@
+name: Build rustyfiles
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/build-rf.yml"
+      - "patch_a11y.py"
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch
+        shell: pwsh
+        run: python patch_a11y.py
+      - name: Build release
+        shell: pwsh
+        run: cargo build --release -p rf-app 2>&1 | Tee-Object build.log
+      - name: Publish release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          Get-ChildItem target/release/*.exe | ForEach-Object { $_.Name }
+          gh release create "rf-a11y-$env:GITHUB_RUN_NUMBER" (Get-ChildItem target/release/*.exe | ForEach-Object { $_.FullName }) --title "rustyfiles a11y build $env:GITHUB_RUN_NUMBER" --notes "untested: rows expose their path to UI Automation"
